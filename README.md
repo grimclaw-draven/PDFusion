@@ -8,7 +8,7 @@ A small desktop app to merge PDFs from a folder in any order, optionally taking 
 
 ## Download (Windows)
 
-Get `PDFusion.exe` from the [latest release](https://github.com/grimclaw-draven/PDFusion/releases/latest) and double-click it. No installation and no Python needed. Each release also contains `PDFusion.exe.sha256` to verify the download.
+Get `PDFusion.exe` from the [latest release](https://github.com/grimclaw-draven/PDFusion/releases/latest) and double-click it. No installation and no Python needed. Each release also contains `PDFusion.exe.sha256` to verify the download: put both files in one folder and run `sha256sum -c PDFusion.exe.sha256` (Linux, macOS, Git Bash), or compare it with `Get-FileHash PDFusion.exe` in PowerShell.
 
 The file is not code-signed, so Windows SmartScreen may show "Windows protected your PC". Click **More info**, then **Run anyway**.
 
@@ -60,12 +60,12 @@ python -m pip install -r requirements-dev.txt
 ruff check .
 ruff format --check .
 mypy
-pytest                                      # includes coverage of the GUI-free logic (core.py)
+pytest                                      # needs a display for the GUI tests; coverage of core.py is enforced
 
 pyinstaller --noconfirm --clean --onefile --windowed --name PDFusion --specpath build --paths src src/pdfusion/__main__.py
 ```
 
-The logic is in `src/pdfusion/core.py` and is fully tested; the tkinter UI (`gui.py`) is type-checked and linted but not covered by the unit tests. CI runs the checks on Windows and Linux; pushing a tag like `v1.0.0` builds the executable and publishes the release.
+The logic is in `src/pdfusion/core.py` and is fully tested (coverage threshold 95%). The tkinter UI (`gui.py`) is type-checked, linted and exercised by smoke tests that drive the real window (`tests/test_gui.py`, run under xvfb on Linux), but it is left out of the coverage threshold. CI runs the checks on Windows and Linux; pushing a tag like `v1.0.0` builds the executable and publishes the release.
 
 Stack: Python 3.11+, tkinter, pypdf; ruff, mypy (strict), pytest; PyInstaller; GitHub Actions.
 
