@@ -7,6 +7,7 @@ set) that is an error, so they can never be skipped silently. Any other Tcl erro
 """
 
 import ctypes
+import dataclasses
 import os
 import re
 import struct
@@ -44,14 +45,60 @@ class Dialogs:
         self.revealed: list[Path] = []
 
 
+@dataclasses.dataclass
+class Startup:
+    """What happened while the shared window was constructed (recorded by spies)."""
+
+    events: list[str] = dataclasses.field(default_factory=list)
+    icon_windows: list[tk.Tk] = dataclasses.field(default_factory=list)
+    icon_results: list[bool] = dataclasses.field(default_factory=list)
+    new_images: list[set[str]] = dataclasses.field(default_factory=list)
+
+
 @pytest.fixture(scope="session")
-def window() -> Iterator[gui.PDFusion]:
-    try:
-        app = gui.PDFusion()
-    except tk.TclError as exc:
-        if not os.environ.get("CI") and any(m in str(exc).lower() for m in NO_DISPLAY_MARKERS):
-            pytest.skip(f"no display available: {exc}")
-        raise  # every other Tcl error is a real failure, also locally
+def startup() -> Startup:
+    return Startup()
+
+
+def spy_on_startup(mp: pytest.MonkeyPatch, log: Startup) -> None:
+    """Record, in order, the AppUserModelID call, the window creation and the icon call."""
+    real_tk_init: Any = tk.Tk.__init__
+    real_aumid = gui._set_app_user_model_id  # noqa: SLF001
+    real_apply = gui.apply_icon
+
+    def tk_init(self: tk.Tk, *args: Any, **kwargs: Any) -> None:  # noqa: ANN401
+        log.events.append("window")
+        real_tk_init(self, *args, **kwargs)
+
+    def aumid() -> None:
+        log.events.append("aumid")
+        real_aumid()
+
+    def apply_icon(window: tk.Tk) -> bool:
+        log.events.append("icon")
+        before = set(window.tk.splitlist(window.tk.call("image", "names")))
+        result = real_apply(window)
+        after = set(window.tk.splitlist(window.tk.call("image", "names")))
+        log.icon_windows.append(window)
+        log.icon_results.append(result)
+        log.new_images.append(after - before)  # empty if the image was already freed
+        return result
+
+    mp.setattr(tk.Tk, "__init__", tk_init)
+    mp.setattr(gui, "_set_app_user_model_id", aumid)
+    mp.setattr(gui, "apply_icon", apply_icon)
+
+
+@pytest.fixture(scope="session")
+def window(startup: Startup) -> Iterator[gui.PDFusion]:
+    with pytest.MonkeyPatch.context() as mp:
+        spy_on_startup(mp, startup)
+        try:
+            app = gui.PDFusion()
+        except tk.TclError as exc:
+            if not os.environ.get("CI") and any(m in str(exc).lower() for m in NO_DISPLAY_MARKERS):
+                pytest.skip(f"no display available: {exc}")
+            raise  # every other Tcl error is a real failure, also locally
     app.withdraw()  # before anything can map it: the window is never shown or focused
     yield app
     app.destroy()
@@ -426,19 +473,42 @@ def class_icon(window: gui.PDFusion) -> int:
     return int(get(int(window.wm_frame(), 16), -14) or 0)
 
 
-def test_window_has_the_icon(window: gui.PDFusion, tmp_path: Path) -> None:
+def test_constructor_sets_up_taskbar_identity_then_window_then_icon(
+    window: gui.PDFusion, startup: Startup
+) -> None:
+    assert startup.events == ["aumid", "window", "icon"]  # the ID must precede the window
+    assert startup.icon_windows == [window]
+    assert startup.icon_results == [True]
     assert window.icon_applied
-    if sys.platform == "win32":
-        # Tk keeps a default icon, so first switch to a different (invalid) file and
-        # check that applying ours changes the icon the window class uses.
-        broken = tmp_path / "broken.ico"
-        broken.write_bytes(b"not an icon")
-        window.iconbitmap(default=str(broken))  # type: ignore[no-untyped-call,unused-ignore]
-        before = class_icon(window)
-        assert gui.apply_icon(window)
-        assert class_icon(window) not in (0, before)
-    else:
-        assert window.tk.call("image", "names")  # the PhotoImage given to iconphoto
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="AppUserModelID exists on Windows only")
+def test_taskbar_identity_is_set(window: gui.PDFusion) -> None:
+    del window  # the process-wide ID is set by constructing it
+    get = ctypes.windll.shell32.GetCurrentProcessExplicitAppUserModelID  # type: ignore[attr-defined,unused-ignore]
+    value = ctypes.c_wchar_p()
+    assert get(ctypes.byref(value)) == 0
+    assert value.value == gui.APP_USER_MODEL_ID
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="iconphoto is used off Windows only")
+def test_icon_image_is_kept_alive(window: gui.PDFusion, startup: Startup) -> None:
+    (created,) = startup.new_images
+    assert len(created) == 1  # the image existed when apply_icon returned ...
+    current = set(window.tk.splitlist(window.tk.call("image", "names")))
+    assert created <= current  # ... and has not been freed since
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="class icons are a Windows concept")
+def test_apply_icon_changes_the_window_class_icon(window: gui.PDFusion, tmp_path: Path) -> None:
+    # Tk keeps a default icon, so first switch to a different (invalid) file and
+    # check that applying ours changes the icon the window class uses.
+    broken = tmp_path / "broken.ico"
+    broken.write_bytes(b"not an icon")
+    window.iconbitmap(default=str(broken))  # type: ignore[no-untyped-call,unused-ignore]
+    before = class_icon(window)
+    assert gui.apply_icon(window)
+    assert class_icon(window) not in (0, before)
 
 
 def test_missing_icon_is_ignored(window: gui.PDFusion, tmp_path: Path) -> None:
