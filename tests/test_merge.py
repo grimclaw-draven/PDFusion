@@ -202,9 +202,7 @@ def test_input_deleted_after_listing_is_a_merge_error(tmp_path: Path, make_pdf: 
         merge_pdfs([e], tmp_path / "merged.pdf")
 
 
-def test_unreadable_files_with_the_same_name_are_told_apart(
-    tmp_path: Path, make_pdf: MakePdf
-) -> None:
+def test_unreadable_files_with_the_same_name_are_told_apart(tmp_path: Path) -> None:
     first = tmp_path / "one" / "bad.pdf"
     second = tmp_path / "two" / "bad.pdf"
     other = tmp_path / "other.pdf"
