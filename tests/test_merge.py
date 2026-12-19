@@ -110,6 +110,7 @@ def test_output_equal_to_input_via_dot_segments_is_refused(
     tmp_path: Path, make_pdf: MakePdf
 ) -> None:
     a = make_pdf("a.pdf", 1)
+    (tmp_path / "sub").mkdir()
     with pytest.raises(MergeError, match="also an input file"):
         merge_pdfs([entry(a)], tmp_path / "sub" / ".." / "a.pdf")
 
@@ -199,3 +200,22 @@ def test_input_deleted_after_listing_is_a_merge_error(tmp_path: Path, make_pdf: 
     a.unlink()
     with pytest.raises(MergeError, match="Merge failed"):
         merge_pdfs([e], tmp_path / "merged.pdf")
+
+
+def test_unreadable_files_with_the_same_name_are_told_apart(
+    tmp_path: Path, make_pdf: MakePdf
+) -> None:
+    first = tmp_path / "one" / "bad.pdf"
+    second = tmp_path / "two" / "bad.pdf"
+    other = tmp_path / "other.pdf"
+    for path in (first, second, other):
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(b"not a pdf")
+
+    with pytest.raises(MergeError) as info:
+        merge_pdfs([entry(first), entry(second), entry(other)], tmp_path / "merged.pdf")
+
+    lines = str(info.value).splitlines()[1:]
+    assert str(first) in lines
+    assert str(second) in lines
+    assert "other.pdf" in lines

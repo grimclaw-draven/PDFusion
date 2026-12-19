@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import uuid
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -134,9 +135,11 @@ def check_entries(entries: Sequence[Entry]) -> None:
     if not entries:
         msg = "There is nothing to merge."
         raise MergeError(msg)
-    unreadable = sorted({e.path.name for e in entries if e.total is None})
+    unreadable = sorted({e.path for e in entries if e.total is None})
     if unreadable:
-        names = "\n".join(unreadable)
+        # Show the full path only where the plain file name would be ambiguous.
+        counts = Counter(path.name for path in unreadable)
+        names = "\n".join(str(p) if counts[p.name] > 1 else p.name for p in unreadable)
         msg = f"These files cannot be read (damaged or password-protected):\n{names}"
         raise MergeError(msg)
     for entry in entries:
