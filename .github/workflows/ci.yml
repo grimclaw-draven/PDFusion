@@ -38,5 +38,12 @@ jobs:
         run: ruff format --check .
       - name: Type check
         run: mypy
+      - name: Install display server for the GUI tests
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb libtk8.6
       - name: Test
+        if: runner.os == 'Linux'
+        run: xvfb-run -a pytest
+      - name: Test
+        if: runner.os != 'Linux'
         run: pytest

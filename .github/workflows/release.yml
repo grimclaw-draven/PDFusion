@@ -29,19 +29,22 @@ jobs:
           test "v$version" = "$TAG" || { echo "Tag $TAG does not match version $version"; exit 1; }
       - name: Install pinned dependencies
         run: python -m pip install -r requirements-dev.txt
-      - name: Lint, format check, types and tests
-        run: |
-          ruff check .
-          ruff format --check .
-          mypy
-          pytest
+      - name: Lint
+        run: ruff check .
+      - name: Check formatting
+        run: ruff format --check .
+      - name: Type check
+        run: mypy
+      - name: Test
+        run: pytest
       - name: Build single-file windowed executable
         run: pyinstaller --noconfirm --clean --onefile --windowed --name PDFusion --specpath build --paths src src/pdfusion/__main__.py
       - name: Write SHA-256 checksum
-        shell: pwsh
-        run: |
-          $hash = (Get-FileHash dist/PDFusion.exe -Algorithm SHA256).Hash.ToLower()
-          "$hash  PDFusion.exe" | Out-File dist/PDFusion.exe.sha256 -Encoding ascii
+        shell: bash
+        run: cd dist && sha256sum PDFusion.exe > PDFusion.exe.sha256
+      - name: Verify SHA-256 checksum
+        shell: bash
+        run: cd dist && sha256sum -c PDFusion.exe.sha256
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-files
