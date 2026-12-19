@@ -6,8 +6,11 @@ are skipped locally when tkinter is not installed or there is no display; on CI 
 set) that is an error, so they can never be skipped silently. Any other Tcl error fails.
 """
 
+import ctypes
 import os
 import re
+import struct
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -389,3 +392,59 @@ def test_double_click_on_a_merge_row_asks_for_pages(
     trigger_binding(app.list_order, "<Double-Button-1>")
 
     assert app.entries[0].spec == "1-2"
+
+
+# ---------------------------------------------------------------- icon
+ICO_SIZES = {16, 20, 24, 32, 40, 48, 64, 128, 256}
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
+
+def ico_sizes(path: Path) -> set[int]:
+    data = path.read_bytes()
+    reserved, kind, count = struct.unpack_from("<HHH", data)
+    assert (reserved, kind) == (0, 1)
+    sizes = set()
+    for i in range(count):
+        width, height, *_ = struct.unpack_from("<BB", data, 6 + 16 * i)
+        assert width == height
+        sizes.add(width or 256)
+    return sizes
+
+
+def test_icon_files_exist_and_are_valid() -> None:
+    assert gui.ICON_ICO.is_file()
+    assert ico_sizes(gui.ICON_ICO) == ICO_SIZES
+    png = gui.ICON_PNG.read_bytes()
+    assert png.startswith(PNG_SIGNATURE)
+    assert struct.unpack(">II", png[16:24]) == (256, 256)
+
+
+def class_icon(window: gui.PDFusion) -> int:
+    """The big class icon (GCLP_HICON) that Tk sets for all windows on Windows."""
+    get = ctypes.windll.user32.GetClassLongPtrW  # type: ignore[attr-defined,unused-ignore]
+    get.restype = ctypes.c_void_p
+    return int(get(int(window.wm_frame(), 16), -14) or 0)
+
+
+def test_window_has_the_icon(window: gui.PDFusion, tmp_path: Path) -> None:
+    assert window.icon_applied
+    if sys.platform == "win32":
+        # Tk keeps a default icon, so first switch to a different (invalid) file and
+        # check that applying ours changes the icon the window class uses.
+        broken = tmp_path / "broken.ico"
+        broken.write_bytes(b"not an icon")
+        window.iconbitmap(default=str(broken))  # type: ignore[no-untyped-call,unused-ignore]
+        before = class_icon(window)
+        assert gui.apply_icon(window)
+        assert class_icon(window) not in (0, before)
+    else:
+        assert window.tk.call("image", "names")  # the PhotoImage given to iconphoto
+
+
+def test_missing_icon_is_ignored(window: gui.PDFusion, tmp_path: Path) -> None:
+    missing = tmp_path / "missing"
+    assert not gui.apply_icon(window, ico=missing, png=missing)
+    broken = tmp_path / "broken"
+    broken.write_bytes(b"not an image")
+    gui.apply_icon(window, ico=broken, png=broken)  # may or may not fail, must not raise
+    assert gui.apply_icon(window)  # still works afterwards

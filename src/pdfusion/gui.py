@@ -1,5 +1,7 @@
 """The tkinter user interface of PDFusion."""
 
+import contextlib
+import ctypes
 import dataclasses
 import os
 import sys
@@ -22,6 +24,11 @@ from pdfusion.core import (
 )
 
 APP_NAME = "PDFusion"
+APP_USER_MODEL_ID = "grimclaw-draven.PDFusion"  # groups the taskbar button under our icon
+ASSETS = Path(__file__).parent / "assets"  # package data: source checkout, wheel and exe
+ICON_ICO = ASSETS / "icon.ico"
+ICON_PNG = ASSETS / "icon.png"
+_ICON_IMAGES: list[tk.PhotoImage] = []
 BUTTON_WIDTH = 11
 PAD_X = 6
 PAD_Y = 4
@@ -32,12 +39,44 @@ def _selected(box: tk.Listbox) -> list[int]:
     return list(box.curselection())  # type: ignore[no-untyped-call]
 
 
+def _set_app_user_model_id() -> None:
+    """Give the process its own taskbar identity on Windows (no-op elsewhere).
+
+    Without it a source checkout runs as python.exe and the taskbar groups the window
+    under the Python icon. Must run before the first window is created.
+    """
+    if sys.platform != "win32":
+        return
+    with contextlib.suppress(AttributeError, OSError):  # cosmetic: the app works without it
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_USER_MODEL_ID)
+
+
+def apply_icon(window: tk.Tk, ico: Path = ICON_ICO, png: Path = ICON_PNG) -> bool:
+    """Use the app icon for *window* and for every dialog opened later.
+
+    Returns False, and leaves the default icon, if the icon is missing or cannot be loaded:
+    a cosmetic problem must never stop the app from starting.
+    """
+    try:
+        if sys.platform == "win32":
+            window.iconbitmap(default=str(ico))  # type: ignore[no-untyped-call,unused-ignore]
+        else:
+            image = tk.PhotoImage(master=window, file=str(png))
+            window.iconphoto(True, image)  # noqa: FBT003 - tkinter's own signature
+            _ICON_IMAGES.append(image)  # keep a reference: tkinter deletes unreferenced images
+    except tk.TclError:
+        return False
+    return True
+
+
 class PDFusion(tk.Tk):
     """Main window: pick PDFs from a folder, order them, select pages, merge."""
 
     def __init__(self, start_folder: Path | None = None) -> None:
         """Build the window and optionally load *start_folder*."""
+        _set_app_user_model_id()
         super().__init__()
+        self.icon_applied = apply_icon(self)
         self.title("PDFusion - merge PDFs")
         self.geometry("980x580")
         self.minsize(820, 460)
