@@ -60,12 +60,12 @@ python -m pip install -r requirements-dev.txt
 ruff check .
 ruff format --check .
 mypy
-pytest                                      # needs a display for the GUI tests; coverage of core.py is enforced
+pytest                                      # GUI tests are skipped without a display; core.py coverage is enforced
 
 pyinstaller --noconfirm --clean --onefile --windowed --name PDFusion --specpath build --paths src src/pdfusion/__main__.py
 ```
 
-The logic is in `src/pdfusion/core.py` and is fully tested (coverage threshold 95%). The tkinter UI (`gui.py`) is type-checked, linted and exercised by smoke tests that drive the real window (`tests/test_gui.py`, run under xvfb on Linux), but it is left out of the coverage threshold. CI runs the checks on Windows and Linux; pushing a tag like `v1.0.0` builds the executable and publishes the release.
+The logic is in `src/pdfusion/core.py` and is fully tested (coverage threshold 95%). The tkinter UI (`gui.py`) is type-checked, linted and exercised by smoke tests that drive the real window (`tests/test_gui.py`, run under xvfb on Linux, skipped locally without a display), but it is left out of the coverage threshold. CI runs the checks on Windows and Linux; pushing a tag like `v1.0.0` builds the executable and publishes the release.
 
 Stack: Python 3.11+, tkinter, pypdf; ruff, mypy (strict), pytest; PyInstaller; GitHub Actions.
 
