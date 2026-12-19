@@ -38,7 +38,7 @@ jobs:
       - name: Test
         run: pytest
       - name: Build single-file windowed executable
-        run: pyinstaller --noconfirm --clean --onefile --windowed --name PDFusion --specpath build --paths src --icon ../src/pdfusion/assets/icon.ico --add-data "../src/pdfusion/assets;pdfusion/assets" src/pdfusion/__main__.py
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name PDFusion --specpath build --paths src --icon ../src/pdfusion/assets/icon.ico --add-data "../src/pdfusion/assets:pdfusion/assets" src/pdfusion/__main__.py
       - name: Write SHA-256 checksum
         shell: bash
         run: cd dist && sha256sum PDFusion.exe > PDFusion.exe.sha256

@@ -63,7 +63,7 @@ mypy
 pytest                                      # GUI tests are skipped without a display; core.py coverage is enforced
 
 # --icon and --add-data are resolved relative to build/ (--specpath), hence the ../
-pyinstaller --noconfirm --clean --onefile --windowed --name PDFusion --specpath build --paths src --icon ../src/pdfusion/assets/icon.ico --add-data "../src/pdfusion/assets;pdfusion/assets" src/pdfusion/__main__.py
+pyinstaller --noconfirm --clean --onefile --windowed --name PDFusion --specpath build --paths src --icon ../src/pdfusion/assets/icon.ico --add-data "../src/pdfusion/assets:pdfusion/assets" src/pdfusion/__main__.py
 ```
 
 The logic is in `src/pdfusion/core.py` and is fully tested (coverage threshold 95%). The tkinter UI (`gui.py`) is type-checked, linted and exercised by smoke tests that drive the real window (`tests/test_gui.py`, run under xvfb on Linux, skipped locally without a display), but it is left out of the coverage threshold. CI runs the checks on Windows and Linux; pushing a tag like `v1.0.1` builds the executable and publishes the release.
