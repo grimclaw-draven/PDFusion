@@ -32,3 +32,44 @@ pdfusion = "pdfusion.gui:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/pdfusion"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    "D203",   # conflicts with D211
+    "D213",   # conflicts with D212
+    "COM812", # conflicts with the formatter
+    "CPY001", # no per-file copyright headers; the LICENSE file covers the project
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = [
+    "S101",    # assert is how pytest tests are written
+    "PLR2004", # expected values are magic numbers by nature
+    "S106",    # the passwords are throwaway test values
+    "D",       # test functions are named after what they check
+]
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-config --strict-markers --cov --cov-report=term-missing"
+
+[tool.coverage.run]
+source = ["pdfusion"]
+branch = true
+# The tkinter GUI (gui.py) and the thin launcher (__main__.py) are deliberately not
+# measured: they need a display and are covered by manual testing, not by unit tests.
+# All GUI-free logic lives in core.py and is held to the threshold below.
+omit = ["*/pdfusion/gui.py", "*/pdfusion/__main__.py"]
+
+[tool.coverage.report]
+fail_under = 95
