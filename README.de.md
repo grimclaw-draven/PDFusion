@@ -64,10 +64,11 @@ ruff format --check .
 mypy
 pytest                                      # GUI-Tests werden ohne Display übersprungen; Abdeckung von core.py wird erzwungen
 
-pyinstaller --noconfirm --clean --onefile --windowed --name PDFusion --specpath build --paths src src/pdfusion/__main__.py
+# --icon und --add-data werden relativ zu build/ (--specpath) aufgelöst, daher das ../
+pyinstaller --noconfirm --clean --onefile --windowed --name PDFusion --specpath build --paths src --icon ../src/pdfusion/assets/icon.ico --add-data "../src/pdfusion/assets;pdfusion/assets" src/pdfusion/__main__.py
 ```
 
-Die Logik liegt in `src/pdfusion/core.py` und ist vollständig getestet (Abdeckungsschwelle 95 %). Die tkinter-Oberfläche (`gui.py`) wird auf Typen und Stil geprüft und von Smoke-Tests am echten Fenster ausgeführt (`tests/test_gui.py`, unter Linux mit xvfb, lokal ohne Display übersprungen), liegt aber außerhalb der Abdeckungsschwelle. Die CI führt die Prüfungen unter Windows und Linux aus; ein Tag wie `v1.0.0` baut die ausführbare Datei und veröffentlicht das Release.
+Die Logik liegt in `src/pdfusion/core.py` und ist vollständig getestet (Abdeckungsschwelle 95 %). Die tkinter-Oberfläche (`gui.py`) wird auf Typen und Stil geprüft und von Smoke-Tests am echten Fenster ausgeführt (`tests/test_gui.py`, unter Linux mit xvfb, lokal ohne Display übersprungen), liegt aber außerhalb der Abdeckungsschwelle. Die CI führt die Prüfungen unter Windows und Linux aus; ein Tag wie `v1.0.1` baut die ausführbare Datei und veröffentlicht das Release.
 
 Stack: Python 3.11+, tkinter, pypdf; ruff, mypy (strict), pytest; PyInstaller; GitHub Actions.
 
