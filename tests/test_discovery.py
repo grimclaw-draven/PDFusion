@@ -10,8 +10,8 @@ from .conftest import MakePdf
 def test_find_pdfs_flat_is_sorted_case_insensitively_and_filters(
     tmp_path: Path, make_pdf: MakePdf
 ) -> None:
-    make_pdf("b.pdf", 1)
-    make_pdf("A.PDF", 1)
+    make_pdf("B.pdf", 1)
+    make_pdf("a.PDF", 1)
     make_pdf("c.Pdf", 1)
     (tmp_path / "notes.txt").write_text("x")
     (tmp_path / "dir.pdf").mkdir()  # a folder that merely looks like a PDF
@@ -19,7 +19,7 @@ def test_find_pdfs_flat_is_sorted_case_insensitively_and_filters(
 
     names = [p.name for p in find_pdfs(tmp_path)]
 
-    assert names == ["A.PDF", "b.pdf", "c.Pdf"]
+    assert names == ["a.PDF", "B.pdf", "c.Pdf"]
 
 
 def test_find_pdfs_recursive_includes_subfolders(tmp_path: Path, make_pdf: MakePdf) -> None:
