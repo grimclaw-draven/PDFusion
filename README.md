@@ -1,47 +1,74 @@
+[Deutsch](README.de.md) | English
+
 # PDFusion
 
-A small tkinter GUI to merge PDFs from a folder in any order you like,
-optionally taking only some pages from each file.
+A small desktop app to merge PDFs from a folder in any order, optionally taking only some pages from each file.
 
-## Run
+![PDFusion main window](assets/screenshot.png)
+
+## Download (Windows)
+
+Get `PDFusion.exe` from the [latest release](https://github.com/grimclaw-draven/PDFusion/releases/latest) and double-click it. No installation and no Python needed. Each release also contains `PDFusion.exe.sha256` to verify the download.
+
+The file is not code-signed, so Windows SmartScreen may show "Windows protected your PC". Click **More info**, then **Run anyway**.
+
+## Run from source
+
+Needs Python 3.11 or newer with tkinter (included in the Windows installer from python.org; on Debian/Ubuntu install `python3-tk`).
 
 ```
-pip install -r requirements.txt      # only pypdf; tkinter ships with Python
-python pdfusion.py                   # or: python pdfusion.py "C:\path\to\folder"
+pip install .
+pdfusion                      # or: python -m pdfusion "C:\path\to\folder"
 ```
 
-On Windows you can also just double-click `PDFusion.bat`.
+In a source checkout on Windows you can also double-click `PDFusion.bat`; it uses a local `.venv` if there is one and tells you if Python or pypdf is missing.
 
-## Use
+## Usage
 
-1. **Choose folder...** – scans it for `*.pdf` (tick *include subfolders* to go deeper).
-2. Pick files on the left and **Add →** them (or double-click, or **Add all**).
-   An added file disappears from the left list; **← Remove** puts it back.
-3. Order the right-hand list with **↑ Up / ↓ Down** (multi-select works),
-   or use **Sort A-Z** / **Reverse**. Top of the list becomes the first page.
-4. **Pages...** (or double-click a row) sets which pages of that file to take.
-   **All pages** resets it, **Duplicate** copies a row so one file can appear
-   several times with different page ranges.
-5. **Merge into one PDF...** – choose the output name. The status bar shows how
-   many pages the result will have.
+1. **Choose folder...** scans it for `*.pdf` (tick *include subfolders* to go deeper).
+2. Pick files on the left and **Add →** them (or double-click, or **Add all ⇒**). An added file disappears from the left list; **← Remove** puts it back.
+3. Order the right-hand list with **↑ Up / ↓ Down** (multi-select works), or use **Sort A-Z** / **Reverse**. The top of the list becomes the first page.
+4. **Pages...** (or double-click a row) sets which pages of that file to take. **All pages** resets it, **Duplicate** copies a row so one file can appear several times with different page ranges.
+5. **Merge into one PDF...** asks for the output name. The status bar shows how many pages the result will have.
+
+Damaged or password-protected files are marked `[unreadable]` and block the merge until they are removed. The output may not be one of the input files, and the result replaces an existing file only after it was written completely.
 
 ### Page specs
 
 Pages are 1-based and inclusive, separated by commas:
 
-| Spec        | Meaning                          |
-|-------------|----------------------------------|
+| Spec             | Meaning                     |
+|------------------|-----------------------------|
 | `all` (or empty) | every page                  |
-| `1-3`       | pages 1, 2 and 3                 |
-| `7`         | just page 7                      |
-| `10-`       | page 10 to the end               |
-| `-4`        | first page through page 4        |
-| `1-3, 7, 10-` | combined, in that order        |
-| `5-2`       | pages 5, 4, 3, 2 (reversed)      |
-| `1, 1, 3`   | repeats page 1                   |
+| `1-3`            | pages 1, 2 and 3            |
+| `7`              | just page 7                 |
+| `10-`            | page 10 to the end          |
+| `-4`             | first page through page 4   |
+| `1-3, 7, 10-`    | combined, in that order     |
+| `5-2`            | pages 5, 4, 3, 2 (reversed) |
+| `1, 1, 3`        | repeats page 1              |
 
-Anything out of range or unparseable is rejected with a message, so you can
-correct it before merging.
+Anything out of range or unparseable is rejected with a message, so you can correct it before merging.
 
-The output file may not be one of the inputs; PDFusion refuses that to avoid
-destroying a source file.
+## Development
+
+```
+python -m venv .venv
+.venv\Scripts\activate                      # Linux/macOS: source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+
+ruff check .
+ruff format --check .
+mypy
+pytest                                      # includes coverage of the GUI-free logic (core.py)
+
+pyinstaller --noconfirm --clean --onefile --windowed --name PDFusion --specpath build --paths src src/pdfusion/__main__.py
+```
+
+The logic is in `src/pdfusion/core.py` and is fully tested; the tkinter UI (`gui.py`) is type-checked and linted but not covered by the unit tests. CI runs the checks on Windows and Linux; pushing a tag like `v1.0.0` builds the executable and publishes the release.
+
+Stack: Python 3.11+, tkinter, pypdf; ruff, mypy (strict), pytest; PyInstaller; GitHub Actions.
+
+## License
+
+[MIT](LICENSE)
