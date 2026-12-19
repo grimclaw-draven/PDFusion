@@ -72,8 +72,9 @@ addopts = "--strict-config --strict-markers --cov --cov-report=term-missing"
 source = ["pdfusion"]
 branch = true
 # The tkinter GUI (gui.py) and the thin launcher (__main__.py) are deliberately not
-# measured: they need a display and are covered by manual testing, not by unit tests.
-# All GUI-free logic lives in core.py and is held to the threshold below.
+# measured: gui.py has smoke tests (tests/test_gui.py, they need a display and run under
+# xvfb on Linux CI) but is excluded from the threshold. All GUI-free logic lives in
+# core.py and is held to the threshold below.
 omit = ["*/pdfusion/gui.py", "*/pdfusion/__main__.py"]
 
 [tool.coverage.report]
